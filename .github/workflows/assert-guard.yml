@@ -1,0 +1,16 @@
+# Copy this into your repo along with assert_guard.py.
+# The check fails when a PR deletes or edits an existing assertion, or skips a test.
+# A human reviews those lines and adds the "tests-approved" label to let it pass.
+name: assert-guard
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+jobs:
+  guard:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'tests-approved') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git diff -U0 origin/${{ github.base_ref }}...HEAD | python3 assert_guard.py
