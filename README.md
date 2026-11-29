@@ -2,14 +2,14 @@
 
 A coding agent that can't make a test pass will sometimes change the test instead: delete the assertion, loosen `== 3` to `> 0`, or slap a skip on it. CI goes green and nobody notices.
 
-`assert_guard.py` reads a git diff and fails if any **existing** assertion in a test file was removed or changed, or if a test got skipped. New tests and new assertions are always fine. A human looks at the flagged lines and approves them.
+`assert_guard.py` reads a git diff and fails if any **existing** assertion in a test file was removed or changed, or if a test got skipped or disabled. New tests and new assertions are always fine. A human looks at the flagged lines and approves them.
 
-One file, standard library only, under 50 lines.
+One file, standard library only, about 60 lines.
 
 ## Try it
 
 ```bash
-git diff -U0 origin/main...HEAD | python3 assert_guard.py
+git diff origin/main...HEAD | python3 assert_guard.py
 ```
 
 ```
@@ -27,15 +27,21 @@ Copy `assert_guard.py` and [`.github/workflows/assert-guard.yml`](.github/workfl
 
 ## What it catches
 
-- Removed or edited lines with `assert...`, `expect(`, `verify(`, `assertThat`, `.should` (Python, JS/TS, Java, most others)
-- Added skips: `@pytest.mark.skip`/`xfail`, `pytest.skip(`, `.skip(`/`.only(`, `xit(`, `@Disabled`, `@Ignore`, `t.Skip(`
-- Whole test files deleted
+| Change | Example | Languages |
+|---|---|---|
+| Assertion removed or edited | `assert x == 3` to `assert x > 0` | `assert*` (any case), `expect(`, `verify(`, `.should`, Go `t.Error`/`t.Fatal`, `require.` |
+| Test disabled or renamed | `def test_total` to `def _test_total`, `@Test` removed | pytest, JUnit, Go `func Test`, Jest/Mocha `it(`/`test(` |
+| Test skipped | `@pytest.mark.skip` added | `skip`/`xfail`, `.skip(`/`.only(`, `xit(`, `@Disabled`, `@Ignore`, `t.Skip(` |
+| Snapshot changed | Jest `.snap` file edited | Jest (flagged once per file) |
+| Test file deleted | `rm tests/test_cart.py` | all of the above |
 
-Only test files count: paths under `test/`, `tests/`, `spec/`, `__tests__/`, or names like `test_*.py`, `*_test.go`, `*.test.ts`, `*Test.java`.
+Only test files count: paths under `test/`, `tests/`, `spec/`, `__tests__/`, `__snapshots__/`, or names like `test_*.py`, `tests.py`, `*_test.go`, `*.test.ts`, `*Test.java`, `*Tests.cs`. Removed comment lines are ignored.
+
+Tested on Python, JavaScript, Java, Go and C# examples. Other languages work when they use one of the patterns above.
 
 ## What it doesn't
 
-It's a tripwire, not a proof. Moving an assertion into a helper, or changing the expected value in a fixture file, gets past it. It also flags harmless edits like reformatting an assert, which is the price of being simple. Treat a pass as "nothing obvious changed", and still read the test diff.
+It's a tripwire, not a proof. Moving an assertion into a helper, changing an expected value in a fixture file, or loosening test config (coverage thresholds, ignored paths) gets past it. It also flags harmless edits like reformatting an assert, which is the price of being simple. Treat a pass as "nothing obvious changed", and still read the test diff.
 
 ## Tests
 
